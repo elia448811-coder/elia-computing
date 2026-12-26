@@ -4,12 +4,16 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 
 export function PdfDocumentPreview({ src, title }: { src: string; title: string }) {
+  const [retry, setRetry] = useState(0);
+  return <PdfDocumentPreviewFrame key={`${src}:${retry}`} src={src} title={title} onRetry={() => setRetry((value) => value + 1)} />;
+}
+
+function PdfDocumentPreviewFrame({ src, title, onRetry }: { src: string; title: string; onRetry: () => void }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [rendering, setRendering] = useState(false);
   const [error, setError] = useState("");
-  const [retry, setRetry] = useState(0);
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const renderTaskRef = useRef<RenderTask | null>(null);
@@ -19,11 +23,6 @@ export function PdfDocumentPreview({ src, title }: { src: string; title: string 
     let disposed = false;
     let loadingTask: PDFDocumentLoadingTask | undefined;
     const controller = new AbortController();
-    setPdf(null);
-    setPage(1);
-    setLoading(true);
-    setRendering(false);
-    setError("");
 
     async function load() {
       try {
@@ -63,7 +62,7 @@ export function PdfDocumentPreview({ src, title }: { src: string; title: string 
       renderTaskRef.current?.cancel();
       if (loadingTask) void loadingTask.destroy().catch(() => {});
     };
-  }, [src, retry]);
+  }, [src]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -148,7 +147,7 @@ export function PdfDocumentPreview({ src, title }: { src: string; title: string 
       </div>
       <div ref={stageRef} className="min-h-60 overflow-auto bg-white p-3">
         {loading || rendering ? <p role="status" className="p-6 text-center text-sm text-silver">{loading ? "טוען את המסמך…" : "מציג את העמוד…"}</p> : null}
-        {error ? <div role="alert" className="p-6 text-center"><p className="text-sm text-red-200">{error}</p><button type="button" className="btn btn-secondary mt-4 text-sm" onClick={() => setRetry((value) => value + 1)}>ניסיון נוסף</button></div> : null}
+        {error ? <div role="alert" className="p-6 text-center"><p className="text-sm text-red-200">{error}</p><button type="button" className="btn btn-secondary mt-4 text-sm" onClick={onRetry}>ניסיון נוסף</button></div> : null}
         <canvas ref={canvasRef} dir="ltr" role="img" aria-label={`${title}, עמוד ${page}`} aria-describedby={linkId} className={`${loading || rendering || error ? "hidden" : "block"} mx-auto max-w-full bg-white`}>לקריאת המסמך אפשר לפתוח את ה־PDF בחלון נפרד באמצעות הקישור שמעל התצוגה.</canvas>
       </div>
     </section>
